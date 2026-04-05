@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html>
+<head>
+<title>AI Chatbot</title>
+
+<style>
+body { margin:0; font-family:Arial; background:#343541; color:white; display:flex; }
+
+.sidebar { width:200px; background:#202123; padding:10px; }
+
+.main { flex:1; display:flex; flex-direction:column; height:100vh; }
+
+.chat-box { flex:1; padding:15px; overflow-y:auto; }
+
+.message { padding:10px; margin:5px; border-radius:8px; max-width:60%; animation:fadeIn 0.3s; }
+
+.user { background:#0b93f6; align-self:flex-end; }
+
+.bot { background:#444654; }
+
+.input-area { display:flex; padding:10px; background:#40414f; }
+
+input { flex:1; padding:10px; border:none; border-radius:5px; }
+
+button { padding:10px; margin-left:5px; background:#19c37d; border:none; color:white; cursor:pointer; }
+
+@keyframes fadeIn { from {opacity:0;} to {opacity:1;} }
+</style>
+
+</head>
+
+<body>
+
+<div class="sidebar">
+    <button onclick="clearChat()">New Chat</button>
+</div>
+
+<div class="main">
+    <div class="chat-box" id="chatBox"></div>
+
+    <div class="input-area">
+        <input id="userInput" placeholder="Type message...">
+        <button onclick="sendMessage()">Send</button>
+        <button onclick="startVoice()">🎤</button>
+    </div>
+</div>
+
+<script>
+
+// LOAD HISTORY
+window.onload = function(){
+    fetch("/history")
+    .then(r=>r.json())
+    .then(data=>{
+        data.forEach(chat=>{
+            addMessage(chat.user,"user");
+            addMessage(chat.bot,"bot");
+        });
+    });
+};
+
+// SEND MESSAGE
+function sendMessage(){
+    let text = userInput.value;
+    if(text=="") return;
+
+    addMessage(text,"user");
+    userInput.value="";
+
+    fetch("/get",{
+        method:"POST",
+        headers:{"Content-Type":"application/json"},
+        body:JSON.stringify({message:text})
+    })
+    .then(r=>r.json())
+    .then(d=>{
+        setTimeout(() => {
+            addMessage(d.reply,"bot");
+
+            let speech = new SpeechSynthesisUtterance(d.reply);
+            speechSynthesis.speak(speech);
+        }, 800);
+    });
+}
+
+// ADD MESSAGE
+function addMessage(msg,type){
+    let div=document.createElement("div");
+    div.className="message "+type;
+    div.innerText=msg;
+    chatBox.appendChild(div);
+    chatBox.scrollTop = chatBox.scrollHeight;
+}
+
+// CLEAR CHAT
+function clearChat(){
+    chatBox.innerHTML="";
+}
+
+// VOICE INPUT
+function startVoice(){
+    let rec=new webkitSpeechRecognition();
+    rec.onresult=function(e){
+        userInput.value=e.results[0][0].transcript;
+        sendMessage();
+    };
+    rec.start();
+}
+
+// ENTER KEY
+userInput.addEventListener("keypress", function(e){
+    if(e.key==="Enter") sendMessage();
+});
+
+</script>
+
+</body>
+</html>
